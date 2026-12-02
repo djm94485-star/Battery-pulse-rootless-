@@ -1,0 +1,359 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BatteryPulse</title>
+<style>
+/* Monet: KernelSU Manager serves --primary, --surface... (loaded by script below). Fallbacks = green palette. */
+:root{
+ --bg:var(--background,#e6f2e9);--tx:var(--onSurface,#0d2014);--mu:var(--onSurfaceVariant,#44594b);
+ --acc:var(--primary,#08813a);--onacc:var(--onPrimary,#fff);--acc2:var(--tertiary,#2f8f83);--accbox:var(--primaryContainer,#8fe0a8);
+ --base:var(--surfaceContainer,#f4fbf5);
+ --gr:#1fa34a;--or:#c26a00;--bl:#0a74e0;--rd:#e0352b;--shine:255,255,255;
+ --glass:color-mix(in srgb,var(--base) 58%,transparent);
+ --tile:color-mix(in srgb,var(--tx) 5%,transparent);
+ --ln:color-mix(in srgb,var(--tx) 11%,transparent);
+ --rim:inset 1px 1px 0 rgba(var(--shine),.75),inset -1px -1px 0 rgba(var(--shine),.35),inset 0 0 18px rgba(var(--shine),.18);
+}
+@media(prefers-color-scheme:dark){:root{
+ --bg:var(--background,#04160b);--tx:var(--onSurface,#eefaf1);--mu:var(--onSurfaceVariant,#a9c4b1);
+ --acc:var(--primary,#2fd366);--onacc:var(--onPrimary,#00210c);--acc2:var(--tertiary,#2a9d8f);--accbox:var(--primaryContainer,#14803c);
+ --base:var(--surfaceContainer,#173a24);
+ --gr:#34d364;--or:#ffab2e;--bl:#3d9bff;--rd:#ff5a50;
+ --rim:inset 1px 1px 0 rgba(var(--shine),.22),inset -1px -1px 0 rgba(var(--shine),.11),inset 0 0 18px rgba(var(--shine),.05);
+}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
+.dock{will-change:transform}
+body{color:var(--tx);font:16px/1.35 -apple-system,"SF Pro Display","SF Pro Text",system-ui,Roboto,sans-serif;padding:calc(max(var(--window-inset-top,0px),env(safe-area-inset-top),8px) + 8px) 16px calc(var(--window-inset-bottom,0px) + 130px);max-width:640px;margin:auto}
+/* Soft gradient backdrop on its own fixed layer. It is already smooth, so translucent
+   panels over it look frosted without any live blur. */
+.sky{position:fixed;top:0;left:0;width:100%;height:100lvh;z-index:-1;pointer-events:none;transform:translateZ(0);
+ background:
+ radial-gradient(90% 55% at 0% 0%,color-mix(in srgb,var(--acc) 52%,transparent),transparent 100%),
+ radial-gradient(80% 45% at 100% 28%,color-mix(in srgb,var(--acc2) 34%,transparent),transparent 100%),
+ radial-gradient(100% 55% at 8% 68%,color-mix(in srgb,var(--accbox) 55%,transparent),transparent 100%),
+ radial-gradient(90% 50% at 100% 100%,color-mix(in srgb,var(--acc) 30%,transparent),transparent 100%),
+ var(--bg)}
+h1{font-size:34px;font-weight:700;letter-spacing:-.5px;margin:8px 4px 14px}
+h2{font-size:13px;font-weight:600;color:var(--mu);margin:0 0 10px}
+.card{position:relative;border-radius:30px;padding:18px;margin-bottom:14px;
+ background:linear-gradient(150deg,rgba(var(--shine),.13),rgba(var(--shine),0) 45%,rgba(var(--shine),.05)),var(--glass);
+ box-shadow:var(--rim),0 8px 22px rgba(0,0,0,.12);animation:up .35s ease-out backwards}
+.top{display:flex;justify-content:space-between;align-items:center}
+.pct{font-size:64px;font-weight:700;letter-spacing:-2px;line-height:1}
+.pct small{font-size:28px;color:var(--mu);font-weight:600}
+.pill{display:inline-block;padding:5px 12px;border-radius:99px;font-size:13px;font-weight:600;background:var(--tile);box-shadow:var(--rim)}
+.pill.c{background:color-mix(in srgb,var(--gr) 22%,transparent)}.pill.d{background:color-mix(in srgb,var(--or) 24%,transparent)}
+.bat{width:54px;height:26px;border:2.5px solid var(--mu);border-radius:8px;padding:2px;position:relative;margin-top:8px;margin-left:auto}
+.bat:after{content:"";position:absolute;right:-7px;top:6px;width:3px;height:9px;background:var(--mu);border-radius:0 2px 2px 0}
+.bat i{display:block;height:100%;border-radius:4px;background:var(--gr)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:18px}
+.m{background:var(--tile);box-shadow:var(--rim);border-radius:20px;padding:11px 12px;min-width:0}
+.m b{display:block;font-size:19px;font-weight:650;letter-spacing:-.3px;font-variant-numeric:tabular-nums}.m span{font-size:12px;color:var(--mu)}
+button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;transition:transform .15s ease-out}
+button:active{transform:scale(.93)}
+.seg{display:flex;background:var(--tile);box-shadow:var(--rim);border-radius:99px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;background:none;font-size:13px;font-weight:600;padding:8px 0;border-radius:99px}
+.seg button.on{background:var(--acc);color:var(--onacc)}
+.ng{display:flex;gap:10px}
+.ng button{flex:1;border-radius:99px;padding:13px 0;font-size:14px;font-weight:650;background:var(--tile);box-shadow:var(--rim)}
+.ng button.on{background:var(--acc);color:var(--onacc)}
+.note{background:var(--tile);box-shadow:var(--rim);border-radius:18px;padding:12px 14px;margin-top:12px;font-size:14px}
+.cw{position:relative;user-select:none}canvas{width:100%;height:240px;display:block;touch-action:pan-y}
+#cur,#pt,#tip{position:absolute;top:0;left:0;pointer-events:none;display:none}
+#cur{top:4px;width:1.5px;height:216px;background:var(--mu)}
+#pt{width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-radius:50%;border:3.5px solid;background:var(--base)}
+#tip{background:rgba(14,28,20,.94);color:#fff;border-radius:16px;box-shadow:inset 1px 1px 0 rgba(255,255,255,.25),inset -1px -1px 0 rgba(255,255,255,.12);padding:8px 12px;font-size:12.5px;line-height:1.4;white-space:nowrap;z-index:5}
+#tip b{font-size:15px}
+.app{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--ln)}
+.app:first-of-type{border:0}.dot{width:12px;height:12px;border-radius:4px;flex:none}
+.ic{width:40px;height:40px;flex:none;display:grid;place-items:center;position:relative}.ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.ic.ok .dot{visibility:hidden}
+.app .n{flex:1;min-width:0}.app .n div{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app .n small{color:var(--mu);font-size:11.5px}
+.bar{height:5px;border-radius:3px;margin-top:5px;background:var(--ln)}.bar i{display:block;height:100%;border-radius:3px}
+.app .v{text-align:right;font-weight:650}.app .v small{display:block;color:var(--mu);font-weight:500;font-size:12px}
+.lg{display:flex;gap:16px;margin-top:12px;font-size:12.5px;color:var(--mu)}.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.empty{color:var(--mu);text-align:center;padding:24px 8px}
+
+/* ---- glass dock: solid accent button + nested glass capsule ---- */
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+.card:after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--acc);opacity:0;pointer-events:none}
+.card.flash:after{animation:flash 1.1s ease-out}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(var(--window-inset-bottom,0px),env(safe-area-inset-bottom),4px) + 14px);display:flex;align-items:center;gap:12px;padding:8px;border-radius:99px;z-index:10;
+ background:linear-gradient(150deg,rgba(var(--shine),.2),rgba(var(--shine),.02) 50%,rgba(var(--shine),.1)),color-mix(in srgb,var(--base) 96%,transparent);
+ box-shadow:var(--rim),0 10px 26px rgba(0,0,0,.28)}
+.cap{display:flex;gap:4px;padding:4px;border-radius:99px;background:var(--tile);box-shadow:var(--rim)}
+.ib{width:52px;height:46px;padding:0;border-radius:99px;display:grid;place-items:center;background:none}
+.ib:active{background:var(--ln)}
+.ib[data-a]{width:54px;height:54px;background:var(--acc);color:var(--onacc)}
+.ib svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ib.spin svg{animation:spin .7s ease-in-out}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+/* pull to refresh */
+#ptr{position:fixed;left:0;right:0;top:max(var(--window-inset-top,0px),env(safe-area-inset-top),8px);height:0;opacity:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px;padding-bottom:10px;box-sizing:border-box;pointer-events:none;z-index:5}
+#ptr i{display:block;flex:none;width:24px;height:8px;box-sizing:border-box;border:1.8px solid var(--tx);border-radius:99px}
+#ptr span{flex:none;font-size:12px;font-weight:650;color:var(--mu);white-space:nowrap}
+#ptr.busy i{height:24px!important;border-top-color:transparent;transition:height .25s;animation:spin .8s linear infinite}
+body>*:not(.dock):not(#ptr):not(.sky){translate:0 var(--pull,0px)}
+.ptr-anim body>*:not(.dock):not(#ptr):not(.sky){transition:translate .3s cubic-bezier(.2,.8,.2,1)}
+.ptr-anim #ptr{transition:height .3s cubic-bezier(.2,.8,.2,1),opacity .3s}
+</style></head><body>
+<div class="sky" aria-hidden="true"></div>
+<div id="ptr" aria-hidden="true"><i></i><span>Pull to refresh</span></div>
+<h1>Battery</h1>
+<div class="card" id="rootNote" style="display:none"><div style="font-weight:650;margin-bottom:4px">Running without root</div><div style="color:var(--mu);font-size:13.5px">Battery stats, the graph and the sleep check already work. To see <b>which app</b> drains the battery, allow Usage access. Have root? Grant it in your manager, then tap Retry root.</div><div class="ng" style="margin-top:12px"><button id="usageBtn" class="on">Allow usage access</button><button id="rootBtn">Retry root</button></div></div>
+<div class="card" id="hero">
+ <div class="top"><div><div class="pct"><span id="lv">--</span><small>%</small></div><div style="margin-top:10px"><span class="pill" id="st">…</span> <span class="pill" id="pl">…</span></div></div>
+ <div style="text-align:right"><div class="bat"><i id="fill" style="width:0"></i></div><div id="eta" style="color:var(--mu);font-size:13px;margin-top:10px"></div></div></div>
+ <div class="grid">
+  <div class="m"><b id="vo">--</b><span>Voltage</span></div><div class="m"><b id="am">--</b><span>Current</span></div><div class="m"><b id="wa">--</b><span>Power</span></div>
+  <div class="m"><b id="tp">--</b><span>Temperature</span></div><div class="m"><b id="hl">--</b><span>Health</span></div><div class="m"><b id="cy">--</b><span>Cycle count</span></div>
+ </div>
+</div>
+<div class="card" id="sec-hist"><h2>History</h2>
+ <div class="seg" id="rg"><button data-h="1">1h</button><button data-h="6" class="on">6h</button><button data-h="24">24h</button><button data-h="0">All</button></div>
+ <div class="cw" id="cw"><canvas id="c1"></canvas><div id="cur"></div><div id="pt"></div><div id="tip"></div></div><div class="lg"><span><i style="background:#34c759"></i>Charging</span><span><i style="background:#0a84ff"></i>Normal use</span><span><i style="background:#ff453a"></i>Heavy drain</span></div>
+ <div style="color:var(--mu);font-size:12px;margin-top:8px">Touch and slide across the graph to see which app was using the battery.</div>
+</div>
+<div class="card" id="sec-night"><h2>Overnight drain check</h2>
+<div style="color:var(--mu);font-size:13.5px;margin:-2px 0 12px">Tap <b>Start</b> before you sleep, <b>Report</b> in the morning. Shows how long the phone really slept and what kept it awake.</div>
+<div class="ng"><button id="ngS" class="on">Start</button><button id="ngR">Report</button></div>
+<div id="ngInfo" style="color:var(--mu);font-size:13px;margin-top:10px"></div>
+<div id="ngRes"></div></div>
+<div class="card" id="sec-ins"><h2>Insights</h2><div class="grid" id="ins"></div></div>
+<div class="card" id="sec-apps"><h2>Apps draining battery</h2><div id="apps"></div></div>
+<nav class="dock" aria-label="Quick actions">
+ <div class="cap">
+ <button class="ib" data-t="sec-hist" aria-label="History"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></button>
+ <button class="ib" data-t="sec-ins" aria-label="Insights"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+ <button class="ib" data-t="sec-apps" aria-label="Apps"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="18" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg></button>
+ </div>
+</nav>
+<script>
+const $=s=>document.querySelector(s),DIR=((typeof ksu!=='undefined'&&ksu.dataDir)?ksu.dataDir():'/data/adb/batterypulse')+'/';
+// ksu.exec freezes the page until the command ends; ksu.spawn runs it in the background.
+// Output is folded into one line (';') so spawn sends one message instead of one per line.
+let seq=0;
+const sh=c=>new Promise(res=>{
+ if(typeof ksu==='undefined')return res({out:''});
+ const k='bp_cb'+Date.now()+'_'+(++seq),cmd='{ '+c+'\n} | tr "\\n" ";"';
+ let buf='',done=false,tm=0;
+ const fin=o=>{if(done)return;done=true;clearTimeout(tm);res({out:o.replace(/;/g,'\n')});setTimeout(()=>delete window[k],1000)};
+ const viaExec=()=>{window[k]=(e,o)=>fin(o||'');try{ksu.exec(cmd,'{}',k)}catch(_){fin('')}};
+ if(typeof ksu.spawn!=='function')return viaExec();
+ window[k]={stdout:{emit:(_,d)=>{buf+=d}},stderr:{emit(){}},emit:ev=>{if(ev==='exit'||ev==='error')fin(buf)}};
+ tm=setTimeout(()=>fin(buf),60000);
+ try{ksu.spawn(cmd,'[]','{}',k)}catch(_){clearTimeout(tm);viaExec()}
+});
+// write to the DOM only when something really changed
+const txt=(s,v)=>{const e=$(s);v=String(v);if(e.textContent!==v)e.textContent=v};
+const html=(s,v)=>{const e=$(s);if(e._h!==v){e._h=v;e.innerHTML=v}};
+const LIVE=`g(){ v=; [ -r "$1" ] && read -r v 2>/dev/null < "$1"; }; for f in capacity status voltage_now current_now temp cycle_count charge_full charge_full_design health; do g /sys/class/power_supply/battery/$f; [ -z "$v" ] && g /sys/class/power_supply/bms/$f; echo "$f=$v"; done; for p in usb ac wireless; do g /sys/class/power_supply/$p/online; echo "$p=$v"; done`;
+let rows=[],H=6,hov=-1,L={},cap=0,view=[];
+const col=p=>p==='screen-off'?'#8e8e93':p==='system'?'#64d2ff':`hsl(${[...p].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)%360} 70% 55%)`;
+// Real app names from the manager (cached). Fallback: last meaningful part of the package name.
+const LB={},real=p=>p!=='screen-off'&&p!=='system'&&p.includes('.');
+function labels(list){const need=list.filter(p=>real(p)&&!(p in LB));if(!need.length||typeof ksu==='undefined'||!ksu.getPackagesInfo)return;
+ try{for(const a of JSON.parse(ksu.getPackagesInfo(JSON.stringify(need))))if(a&&a.packageName)LB[a.packageName]=a.appLabel||''}catch(_){}
+ need.forEach(p=>{if(!(p in LB))LB[p]=''})}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const short=p=>{const a=p.split('.'),w=a.filter((x,i)=>i&&!/^(android|app|mobile|client|main)$/.test(x)).pop()||a[a.length-1];return w.charAt(0).toUpperCase()+w.slice(1)};
+const nm=p=>p==='screen-off'?'Screen off':p==='system'?'System / launcher':esc(LB[p]||short(p));
+// Icon from ksu://icon/<package>; the colour dot stays if the icon can't load.
+const icon=p=>`<div class="ic"><div class="dot" style="background:${col(p)}"></div>${real(p)&&typeof ksu!=='undefined'?`<img src="/icon/${esc(p)}" alt="" decoding="async" onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:''}</div>`;
+const fmt=t=>new Date(t*1e3).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+const dur=h=>{if(!isFinite(h)||h<=0)return'';const m=Math.round(h*60);return m>=60?Math.floor(m/60)+'h '+m%60+'m':m+'m'};
+// Seconds until 100%, from how fast the level really rose in this charging session. null = not enough data yet.
+function toFull(R,lv,now){
+ let i=R.length-1;if(i<0||R[i].s!=='Charging'||now-R[i].t>90)return null;
+ while(i>0&&R[i-1].s==='Charging'&&R[i].t-R[i-1].t<=90)i--;
+ const up=[];for(let k=i+1;k<R.length;k++)if(R[k].l>R[k-1].l)up.push(R[k]);
+ if(up.length<2)return null;
+ const b=up[up.length-1];let j=up.length-2;
+ while(j>0&&(b.l-up[j].l<2||b.t-up[j-1].t<=900))j--;
+ const a=up[j];if(b.l-a.l<2)return null;
+ const spp=(b.t-a.t)/(b.l-a.l),idle=now-b.t,rate=Math.max(spp,idle);
+ // charging slows after 80%; add that only if the measured window was below it
+ const slow=b.l<=80?1.4:1,from=Math.max(lv,80);
+ const left=lv<80?(80-lv)*rate+20*rate*slow:(100-from)*rate*slow;
+ return Math.max(60,left-Math.min(idle,spp));
+}
+async function live(){
+ const o={};(await sh(LIVE)).out.trim().split('\n').forEach(l=>{const i=l.indexOf('=');o[l.slice(0,i)]=l.slice(i+1)});L=o;
+ if(!o.capacity)return;
+ let mv=+o.voltage_now||0;if(mv>100000)mv/=1000;let ma=Math.abs(+o.current_now||0);if(ma>10000)ma/=1000;
+ const lv=+o.capacity,st=o.status||'Unknown',chg=/Charging|Full/.test(st)||st==='Not charging'&&(o.usb==1||o.ac==1);
+ const plug=o.usb==1||o.ac==1||o.wireless==1;
+ txt('#lv',lv);$('#fill').style.width=lv+'%';$('#fill').style.background=chg?'var(--gr)':lv<=20?'var(--rd)':'var(--tx)';
+ txt('#st',st);$('#st').className='pill '+(st==='Charging'?'c':st==='Discharging'?'d':'');
+ txt('#pl',plug?'Plugged · '+(o.ac==1?'AC':o.wireless==1?'Wireless':'USB'):'Unplugged');
+ txt('#vo',(mv/1000).toFixed(2)+' V');txt('#am',(st==='Discharging'?'−':'')+(ma/1000).toFixed(2)+' A');
+ txt('#wa',(mv/1000*ma/1000).toFixed(1)+' W');
+ let t=+o.temp||0;if(t>100)t/=10;txt('#tp',t.toFixed(1)+' °C');
+ cap=(+o.charge_full||0)/1000;const dsg=(+o.charge_full_design||0)/1000;
+ txt('#hl',cap&&dsg?Math.min(100,Math.round(cap/dsg*100))+'%':(o.health||'--'));
+ txt('#cy',o.cycle_count||'--');
+ let eta='';if(st==='Charging'&&lv<100){const m=toFull(rows,lv,Date.now()/1000);if(m!==null)eta='~'+dur(m/3600)+' to full';else if(cap&&ma>50){const a=Math.max(0,80-lv),b=100-Math.max(lv,80);eta='~'+dur(a/100*cap/ma+b/100*cap/(ma*0.5))+' to full'}else eta='Calculating…'}else if(st==='Discharging'&&cap&&ma>50)eta='~'+dur(lv/100*cap/ma)+' left';txt('#eta',eta);
+}
+const parse=t=>t?t.split('\n').map(l=>{const p=l.split(',');return{t:+p[0],l:+p[1],s:p[2],v:+p[3],a:+p[4],c:+p[5],sc:+p[6],p:p[7]||'system'}}).filter(r=>r.t&&r.l>0&&r.s):[];
+const MAX=6000;let loaded=false,hbusy=false;
+async function hist(){
+ if(hbusy)return;hbusy=true;
+ try{
+  const get=async n=>parse((await sh('tail -n '+n+' '+DIR+'history.csv 2>/dev/null')).out.trim());
+  const last=rows.length?rows[rows.length-1].t:0;
+  let got=await get(last?60:MAX),changed=false;
+  if(last&&got.length&&got[0].t>last){got=await get(MAX);if(got.length){rows=got;changed=true}} // gap: reload all
+  else if(last){const add=got.filter(r=>r.t>last);if(add.length){rows=rows.concat(add).slice(-MAX);changed=true}}
+  else if(got.length){rows=got;changed=true}
+  if(changed||!loaded){loaded=true;hideTip();stats();draw()}
+ }finally{hbusy=false}
+}
+function filt(){if(!rows.length)return[];if(!H)return rows;const m=rows[rows.length-1].t-H*3600;return rows.filter(r=>r.t>=m)}
+function stats(){
+ view=filt();const A={};let dr=0,on=0,off=0,onT=0,offT=0,pk=0,sum=0,cnt=0;
+ for(let i=1;i<view.length;i++){const r=view[i],dt=Math.min(r.t-view[i-1].t,60);
+  if(r.a<0){const mah=-r.a*dt/3600;dr+=mah;sum+=-r.a;cnt++;const a=A[r.p]||(A[r.p]={m:0,s:0});a.m+=mah;a.s+=dt;
+   if(r.sc){on+=mah;onT+=dt}else{off+=mah;offT+=dt}}
+  else if(r.a>0)pk=Math.max(pk,r.v*r.a/1e6)}
+ const c=(b,s)=>`<div class="m"><b>${b}</b><span>${s}</span></div>`;
+ html('#ins',c(cnt?Math.round(sum/cnt)+' mA':'--','Avg drain')+c(onT?Math.round(on/onT*3600)+' mA':'--','Screen on')+c(offT?Math.round(off/offT*3600)+' mA':'--','Screen off')
+  +c(Math.round(dr)+' mAh','Used')+c(dur(onT/3600)||'--','Screen on time')+c(pk?pk.toFixed(1)+' W':'--','Peak charge'));
+ AP=A;TOT=dr||1;
+ const arr=Object.entries(A).sort((a,b)=>b[1].m-a[1].m);
+ labels(arr.slice(0,12).map(e=>e[0]));
+ html('#apps',arr.length?arr.slice(0,12).map(([p,a])=>{const s=a.m/dr*100;return`<div class="app">${icon(p)}<div class="n"><div>${nm(p)}</div><small>${p==='screen-off'?'Idle & background':p}</small><div class="bar"><i style="width:${s}%;background:${col(p)}"></i></div></div><div class="v">${s.toFixed(0)}%<small>${Math.round(a.m)} mAh</small></div></div>`}).join(''):'<div class="empty">No discharge data in this range yet. Unplug and use your phone; samples are taken every 15 s.</div>');
+}
+let THR=300,AP={},TOT=1;
+const KC={c:'#34c759',b:'#0a84ff',r:'#ff453a'};
+const kind=r=>r.a>0||/Charging|Full/.test(r.s)?'c':-r.a>THR?'r':'b';
+// Samples are merged to one point per 2 px, and each colour is stroked as a single path.
+function draw(){view=filt();
+ const ds=view.filter(r=>r.a<0).map(r=>-r.a).sort((a,b)=>a-b);THR=Math.max(250,(ds[ds.length>>1]||0)*1.5);
+ const cv=$('#c1'),d=Math.min(devicePixelRatio||1,2),w=cv.clientWidth,h=240;if(!w)return;
+ const W=Math.round(w*d),Hp=Math.round(h*d);if(cv.width!==W||cv.height!==Hp){cv.width=W;cv.height=Hp}
+ const x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);
+ const cs=getComputedStyle(document.documentElement),mu=cs.getPropertyValue('--mu').trim()||'#888';
+ let lo=0,hi=100;if(view.length>1){let a=100,b=0;for(const r of view){if(r.l<a)a=r.l;if(r.l>b)b=r.l}lo=Math.max(0,Math.floor((a-3)/5)*5);hi=Math.min(100,Math.ceil((b+3)/5)*5);if(hi-lo<20){hi=Math.min(100,lo+20);lo=hi-20}}
+ x.font='11px system-ui';x.fillStyle=mu;x.strokeStyle=mu;x.lineWidth=1;
+ for(let k=0;k<=4;k++){const y=8+(h-28)*k/4;x.globalAlpha=.22;x.beginPath();x.moveTo(0,y);x.lineTo(w-34,y);x.stroke();x.globalAlpha=1;x.fillText(Math.round(hi-(hi-lo)*k/4)+'%',w-30,y+4)}
+ cv._X=cv._Y=null;if(view.length<2)return;
+ const t0=view[0].t,t1=view[view.length-1].t,X=t=>(t-t0)/(t1-t0||1)*(w-40)+2,Y=v=>8+(h-28)*(1-(v-lo)/(hi-lo));
+ x.fillText(fmt(t0),0,h-4);const e=fmt(t1);x.fillText(e,w-40-x.measureText(e).width,h-4);
+ const P={c:new Path2D(),b:new Path2D(),r:new Path2D()};
+ let px=X(t0),py=Y(view[0].l),bk=null,n={c:0,b:0,r:0},end=null,pen='';
+ const flush=()=>{if(!end)return;const k=n.r>n.b&&n.r>n.c?'r':n.c>n.b?'c':'b',nx=X(end.t),ny=Y(end.l);
+  if(pen!==k){P[k].moveTo(px,py);pen=k}P[k].lineTo(nx,ny);px=nx;py=ny;n={c:0,b:0,r:0}};
+ for(let i=1;i<view.length;i++){const r=view[i],q=Math.floor(X(r.t)/2);if(q!==bk){flush();bk=q}n[kind(r)]++;end=r}
+ flush();
+ x.lineWidth=3.5;x.lineCap='round';x.lineJoin='round';
+ for(const k in P){x.strokeStyle=KC[k];x.stroke(P[k])}
+ cv._X=X;cv._Y=Y;
+}
+const nearest=t=>{let a=0,b=view.length-1;while(b-a>1){const m=(a+b)>>1;if(view[m].t<t)a=m;else b=m}return t-view[a].t<=view[b].t-t?a:b};
+let box=null,sx=0,raf=0,tw=0;
+function paintTip(){raf=0;const cv=$('#c1');if(view.length<2||!cv._X||!box)return;
+ const px=sx-box.left,t0=view[0].t,t1=view[view.length-1].t,i=nearest(t0+(px-2)/(box.width-40)*(t1-t0));
+ const r=view[i],k=kind(r),tip=$('#tip'),cur=$('#cur'),pt=$('#pt'),X=cv._X(r.t);
+ if(i!==hov){hov=i;const a=AP[r.p],A=Math.abs(r.a);
+  let h=`<b>${r.l}%</b> · ${fmt(r.t)}<br>`;
+  if(k==='c')h+=`<span style="color:${KC.c}">●</span> Charging · ${(A/1000).toFixed(2)} A · ${(r.v*A/1e6).toFixed(1)} W`;
+  else h+=`<span style="color:${KC[k]}">●</span> ${k==='r'?'Heavy drain':'Normal use'} · ${A} mA · ${(r.v*A/1e6).toFixed(1)} W<br><span style="color:${col(r.p)}">●</span> <b>${nm(r.p)}</b>`+(a?`<br>Used ${Math.round(a.m)} mAh · ${Math.round(a.m/TOT*100)}% of drain`:'');
+  tip.innerHTML=h;tip.style.display=cur.style.display=pt.style.display='block';tw=tip.offsetWidth;
+  cur.style.transform=`translateX(${X-.75}px)`;pt.style.transform=`translate(${X}px,${cv._Y(r.l)}px)`;pt.style.borderColor=KC[k]}
+ tip.style.transform=`translateX(${Math.max(0,Math.min(px-tw/2,box.width-tw))}px)`}
+function scrub(e){sx=e.clientX;if(!raf)raf=requestAnimationFrame(paintTip)}
+function hideTip(){if(raf)cancelAnimationFrame(raf);raf=0;hov=-1;for(const s of ['#tip','#cur','#pt'])$(s).style.display='none'}
+const cw=$('#cw');cw.addEventListener('pointerdown',e=>{box=cw.getBoundingClientRect();scrub(e)});
+cw.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons||e.pressure>0){if(!box||e.pointerType==='mouse')box=cw.getBoundingClientRect();scrub(e)}});
+['pointerup','pointerleave','pointercancel'].forEach(k=>cw.addEventListener(k,()=>{box=null;hideTip()}));
+$('#rg').onclick=e=>{const b=e.target.closest('button');if(!b)return;H=+b.dataset.h;document.querySelectorAll('#rg button').forEach(x=>x.classList.toggle('on',x===b));hideTip();stats();draw()};
+// redraw only if the width changed (toolbars resize the height while scrolling)
+let lastW=innerWidth,rt=0;addEventListener('resize',()=>{if(innerWidth===lastW)return;lastW=innerWidth;clearTimeout(rt);rt=setTimeout(()=>{hideTip();draw()},150)});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+if(typeof ksu==='undefined')$('#apps').innerHTML='<div class="empty">Bridge unavailable. Open this page inside the BatteryPulse app.</div>';
+function flash(id){const el=document.getElementById(id);if(!el)return;el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+document.querySelectorAll('.dock .ib').forEach(b=>{
+ b.addEventListener('click',()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}
+  if(b.dataset.a==='refresh'){b.classList.remove('spin');void b.offsetWidth;b.classList.add('spin');live();hist()}
+  else flash(b.dataset.t)});
+});
+
+
+/* ---- pull to refresh (replaces the old refresh button) ---- */
+(()=>{const root=document.documentElement,ptr=$('#ptr'),cap=ptr.querySelector('i'),lb=ptr.querySelector('span'),TH=84;
+ let y0=0,p=0,track=false,drag=false,busy=false,armed=false;
+ const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(_){}};
+ const set=v=>{p=v;root.style.setProperty('--pull',v+'px');ptr.style.height=v+'px';ptr.style.opacity=Math.min(1,v/28);if(!busy)cap.style.height=Math.max(8,v-34)+'px'};
+ const settle=v=>{root.classList.add('ptr-anim');set(v)};
+ addEventListener('touchstart',e=>{if(busy||scrollY>0||e.touches.length!==1||e.target.closest('#cw,.seg,.ng'))return;y0=e.touches[0].clientY;track=true;drag=false;armed=false},{passive:true});
+ addEventListener('touchmove',e=>{if(!track)return;const dy=e.touches[0].clientY-y0;
+  if(!drag){if(dy<=6)return;if(scrollY>0){track=false;return}drag=true}
+  e.preventDefault();root.classList.remove('ptr-anim');
+  const v=Math.min(150,dy*0.5);set(v);
+  const ok=v>=TH;if(ok!==armed){armed=ok;buzz(10)}
+  lb.textContent=ok?'Release to refresh':'Pull to refresh'},{passive:false});
+ const end=async()=>{if(!track)return;track=false;if(!drag)return;drag=false;
+  if(p<TH){settle(0);return}
+  busy=true;ptr.classList.add('busy');lb.textContent='Refreshing…';buzz(14);settle(70);
+  try{await Promise.all([live(),hist(),new Promise(r=>setTimeout(r,800))])}catch(_){}
+  lb.textContent='Refreshed';await new Promise(r=>setTimeout(r,450));
+  ptr.classList.remove('busy');busy=false;cap.style.height='8px';settle(0)};
+ addEventListener('touchend',end);addEventListener('touchcancel',end)})();
+/* ---- overnight drain check (module shell: overnight.sh) ---- */
+const OV='sh '+((typeof ksu!=='undefined'&&ksu.scriptDir)?ksu.scriptDir():'/data/adb/modules/batterypulse')+'/overnight.sh';
+let NG=null;
+function ngVerdict(b){
+ const win=+b.window_s,drop=(+b.bat_start)-(+b.bat_end),hrs=win/3600,rate=hrs>0?drop/hrs:0,deep=+b.deep;
+ if(b.rebooted==='1')return['warn','The phone rebooted during this window, so the numbers are not reliable. Start tracking again before your next sleep.'];
+ if(/^(charging|full)$/i.test(b.chg_start)||/^(charging|full)$/i.test(b.chg_end))return['warn','The phone was charging during this window, so the battery numbers are not meaningful.'];
+ if(win<1800)return['warn','Window is too short. Track for at least 2-3 hours, best a whole night.'];
+ if(deep>=0&&deep<70)return['bad',`The phone only slept ${deep}% of the time. Something kept it awake: check the wakeup sources below.`];
+ if(deep>=85&&rate>1.2)return['warn',`Deep sleep is fine (${deep}%), yet the battery dropped ${rate.toFixed(1)}%/h. That usually points to radio or hardware (mobile data, weak signal, Wi-Fi scanning) rather than an app. Try airplane mode for one night.`];
+ if(deep<0)return['warn','Deep sleep % is not available on this kernel. Use the wakeup list and the %/h figure.'];
+ return['ok',`Looks healthy: ${deep}% deep sleep and ${rate.toFixed(1)}%/h.`];
+}
+const ngDur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'h '+m+'m':m+'m'};
+function ngRender(){
+ const el=document.getElementById('ngRes');if(!NG){el.innerHTML='';return}
+ if(NG.nobase){el.innerHTML='<div class="note">Press Start first.</div>';return}
+ const win=+NG.window_s,drop=(+NG.bat_start)-(+NG.bat_end),hrs=win/3600;const[lvl,msg]=ngVerdict(NG);
+ const col=lvl==='bad'?'var(--rd)':lvl==='warn'?'var(--or)':'var(--gr)';
+ const rows=(NG.items||[]).map(i=>{const pct=win>0?Math.min(100,i.ms/(win*10)):0;return`<div class="app"><div class="n"><div>${i.name.replace(/_/g,' ')}</div><div class="bar"><i style="width:${pct.toFixed(1)}%;background:var(--bl)"></i></div></div><div class="v">${ngDur(i.ms/1000)}<small>${pct.toFixed(0)}% of window</small></div></div>`}).join('')||'<div class="empty">'+((typeof ksu!=='undefined'&&ksu.rootState&&ksu.rootState()!=='root')?'Wakeup sources need root access. Deep sleep % above still works.':'No wakeup source was held in this window.')+'</div>';
+ el.innerHTML=`<div class="grid" style="margin-top:12px">
+  <div class="m"><b>${ngDur(win)}</b><span>Tracked</span></div>
+  <div class="m"><b>${NG.bat_start}→${NG.bat_end}%</b><span>${drop>=0?'−'+drop:'+'+(-drop)}% · ${hrs>0?(drop/hrs).toFixed(1):0}%/h</span></div>
+  <div class="m"><b>${+NG.deep>=0?NG.deep+'%':'n/a'}</b><span>Deep sleep</span></div>
+  <div class="m"><b>${NG.susp}</b><span>Suspends</span></div></div>
+  <div class="note" style="background:color-mix(in srgb,${col} 18%,transparent)">${msg}</div>
+  <h2 style="margin-top:14px">Wakeup sources</h2>${rows}`;
+}
+async function ngLoad(){const r=await sh(OV+' report');const o={};let list=false;const items=[];
+ r.out.split('\n').forEach(l=>{if(l==='---'){list=true;return}if(!list){if(l==='nobase=1'){o.nobase=true;return}const i=l.indexOf('=');if(i>0)o[l.slice(0,i)]=l.slice(i+1)}else if(l){const[ms,name]=l.split('|');items.push({ms:+ms||0,name:name||''})}});
+ o.items=items;NG=o;ngRender()}
+document.getElementById('ngS').onclick=async e=>{await sh(OV+' start');NG=null;ngRender();document.getElementById('ngInfo').textContent='Tracking started '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'. Tap Report in the morning.';navigator.vibrate&&navigator.vibrate(8)};
+document.getElementById('ngR').onclick=async e=>{const b=e.currentTarget;if(b.disabled)return;b.disabled=true;b.textContent='Reading…';try{await ngLoad()}finally{b.disabled=false;b.textContent='Report'}};
+let lt=0,ht=0,gen=0;
+function startPolling(){stopPolling();const g=gen;
+ const L1=async()=>{try{await live()}finally{if(g===gen)lt=setTimeout(L1,3000)}};
+ const L2=async()=>{try{await hist()}finally{if(g===gen)ht=setTimeout(L2,30000)}};
+ L2();L1()}
+function stopPolling(){gen++;clearTimeout(lt);clearTimeout(ht)}
+document.addEventListener('visibilitychange',()=>document.hidden?stopPolling():startPolling());
+if(typeof ksu!=='undefined')for(const f of ['colors']){const l=document.createElement('link');l.rel='stylesheet';l.href='/internal/'+f+'.css';l.onload=()=>requestAnimationFrame(draw);document.head.appendChild(l)}
+/* ---- app: rootless / usage-access banner ---- */
+(function(){
+ if(typeof ksu==='undefined'||!ksu.rootState)return;
+ const n=document.getElementById('rootNote'),u=document.getElementById('usageBtn');
+ const chk=()=>{const s=ksu.rootState();
+  if(s==='pending'){n.style.display='none';setTimeout(chk,1000);return}
+  const ua=ksu.usageAccess?ksu.usageAccess():true;
+  n.style.display=(s==='root'||ua)?'none':'block';u.style.display=ua?'none':''};
+ u.onclick=()=>{ksu.openUsageSettings()};
+ document.getElementById('rootBtn').onclick=()=>{ksu.retryRoot();n.style.display='none';setTimeout(chk,2500)};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(chk,600)});
+ setTimeout(chk,2000);
+})();
+startPolling();
+</script></body></html>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BatteryPulse</string>
+    <string name="notif_channel">Battery recorder</string>
+    <string name="notif_title">BatteryPulse is recording</string>
+    <string name="notif_text">Sampling battery stats every 15 s</string>
+</resources>
