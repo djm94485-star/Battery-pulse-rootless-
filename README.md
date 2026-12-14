@@ -1,4 +1,4 @@
-<p align="center"><img src="branding/icon.png" width="128" alt="BatteryPulse icon"></>
+
 
 # BatteryPulse (app)
 
